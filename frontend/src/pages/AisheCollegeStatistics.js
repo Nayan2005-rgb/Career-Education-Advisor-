@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-
-const API_URL = 'http://localhost:5000/api/aishe/colleges';
+import { aisheAPI } from '../services/api';
 
 const AisheCollegeStatistics = () => {
   const [data, setData] = useState([]);
+  const [availableStates, setAvailableStates] = useState([]);
   const [selectedState, setSelectedState] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -13,20 +13,16 @@ const AisheCollegeStatistics = () => {
       setLoading(true);
       setError('');
 
-      const url = state
-        ? `${API_URL}?state=${encodeURIComponent(state)}`
-        : API_URL;
-
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch AISHE data');
-      }
-
-      const result = await response.json();
+      const response = await aisheAPI.getCollegeStatistics(state);
+      const result = response.data;
 
       if (result.success) {
         setData(result.data);
+        if (!state) {
+          setAvailableStates([
+            ...new Set(result.data.map((item) => item.state_name).filter(Boolean)),
+          ]);
+        }
       } else {
         throw new Error(result.message || 'Failed to load data');
       }
@@ -88,13 +84,7 @@ const AisheCollegeStatistics = () => {
           >
             <option value="">All States / Union Territories</option>
 
-            {[
-              ...new Set(
-                data
-                  .map((item) => item.state_name)
-                  .filter(Boolean)
-              ),
-            ].map((state) => (
+            {availableStates.map((state) => (
               <option key={state} value={state}>
                 {state}
               </option>

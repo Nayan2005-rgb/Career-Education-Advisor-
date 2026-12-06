@@ -262,9 +262,16 @@ exports.compareSchools = async (req, res) => {
       });
     }
 
+    const uniqueIds = [...new Set(schoolIds)];
+    if (uniqueIds.length < 2) {
+      return res.status(400).json({ 
+        message: 'Please provide at least 2 distinct school IDs for comparison' 
+      });
+    }
+
     // Get school details for each ID
     const schools = [];
-    for (const schoolId of schoolIds) {
+    for (const schoolId of uniqueIds) {
       const school = School.findById(schoolId);
       if (school) {
         schools.push(school);
@@ -285,7 +292,7 @@ exports.compareSchools = async (req, res) => {
         ratings: schools.map(s => ({ name: s.name, rating: s.rating })),
         studentTeacherRatio: schools.map(s => ({ 
           name: s.name, 
-          ratio: (s.studentCount / s.facultyCount).toFixed(1) 
+          ratio: s.facultyCount > 0 ? (s.studentCount / s.facultyCount).toFixed(1) : 'N/A'
         })),
         facilities: schools.map(s => ({ name: s.name, facilities: s.facilities })),
         boards: schools.map(s => ({ name: s.name, board: s.board })),
@@ -318,7 +325,7 @@ exports.getFilterOptions = async (req, res) => {
       { min: 0, max: 50000, label: 'Under ₹50,000' },
       { min: 50000, max: 150000, label: '₹50,000 - ₹1,50,000' },
       { min: 150000, max: 300000, label: '₹1,50,000 - ₹3,00,000' },
-      { min: 300000, max: Infinity, label: 'Above ₹3,00,000' }
+      { min: 300000, max: null, label: 'Above ₹3,00,000' }
     ];
 
     res.json({

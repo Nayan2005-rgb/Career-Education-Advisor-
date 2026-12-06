@@ -27,7 +27,7 @@ async function runSchema() {
     const statements = cleanSql
       .split(';')
       .map(statement => statement.trim())
-      .filter(Boolean);
+      .filter(statement => statement && !/^USE\s+/i.test(statement));
 
     console.log(`Found ${statements.length} SQL statements.`);
 
@@ -43,6 +43,7 @@ async function runSchema() {
   } catch (error) {
     console.error('Error running AISHE schema:');
     console.error(error.message);
+    process.exitCode = 1;
   } finally {
     if (connection) connection.release();
     await pool.end();

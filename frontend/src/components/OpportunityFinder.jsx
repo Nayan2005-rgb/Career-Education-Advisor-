@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { opportunityAPI, resumeAPI } from '../services/api';
 import { useNavigate } from 'react-router-dom';
+import { getSafeHref } from '../utils/url';
 
 export default function OpportunityFinder() {
   const navigate = useNavigate();
@@ -40,7 +41,16 @@ export default function OpportunityFinder() {
   }, []);
 
   useEffect(() => {
-    setIsAuthenticated(!!localStorage.getItem('token'));
+    const syncAuth = () => {
+      setIsAuthenticated(!!localStorage.getItem('token'));
+    };
+    syncAuth();
+    window.addEventListener('auth:unauthorized', syncAuth);
+    window.addEventListener('storage', syncAuth);
+    return () => {
+      window.removeEventListener('auth:unauthorized', syncAuth);
+      window.removeEventListener('storage', syncAuth);
+    };
   }, []);
 
   const loadFilterOptions = async () => {
@@ -52,14 +62,15 @@ export default function OpportunityFinder() {
     }
   };
 
-  const loadOpportunities = async (page = 1) => {
+  const loadOpportunities = async (page = 1, activeFilters = filters) => {
     try {
       setLoading(true);
       setError(null);
 
-      const params = { ...filters, page };
-      if (filters.skills) {
-        params.skills = filters.skills.split(',').map(s => s.trim());
+      const targetFilters = activeFilters || filters;
+      const params = { ...targetFilters, page };
+      if (targetFilters.skills) {
+        params.skills = targetFilters.skills.split(',').map(s => s.trim()).filter(Boolean);
       }
 
       const response = await opportunityAPI.searchOpportunities(params);
@@ -84,7 +95,7 @@ export default function OpportunityFinder() {
   };
 
   const handleReset = () => {
-    setFilters({
+    const defaultFilters = {
       search: '',
       opportunityType: '',
       location: '',
@@ -93,8 +104,9 @@ export default function OpportunityFinder() {
       skills: '',
       educationLevel: '',
       sortBy: 'postingDate'
-    });
-    loadOpportunities(1);
+    };
+    setFilters(defaultFilters);
+    loadOpportunities(1, defaultFilters);
   };
 
   const handlePageChange = (newPage) => {
@@ -124,6 +136,20 @@ export default function OpportunityFinder() {
       loadOpportunities(pagination.currentPage);
     } catch (err) {
       alert(err.response?.data?.message || 'Unable to remove saved opportunity');
+    }
+  };
+
+  const handleTrackApplication = async (opportunityId) => {
+    if (!isAuthenticated) {
+      alert('Please login to track applications');
+      return;
+    }
+
+    try {
+      await opportunityAPI.createApplicationTracking(opportunityId, { status: 'Applied' });
+      alert('Added to Application Tracker!');
+    } catch (err) {
+      alert(err.response?.data?.message || 'Unable to track application');
     }
   };
 
@@ -275,6 +301,7 @@ export default function OpportunityFinder() {
               isAuthenticated={isAuthenticated}
               onSave={handleSaveOpportunity}
               onRemoveSaved={handleRemoveSaved}
+              onTrack={handleTrackApplication}
             />
           ))}
 
@@ -304,7 +331,7 @@ export default function OpportunityFinder() {
   );
 }
 
-function OpportunityCard({ opportunity, isAuthenticated, onSave, onRemoveSaved }) {
+function OpportunityCard({ opportunity, isAuthenticated, onSave, onRemoveSaved, onTrack }) {
   const [showDetails, setShowDetails] = useState(false);
 
   const isSample = opportunity.isSample || opportunity.dataVerificationStatus === 'sample';
@@ -373,12 +400,18 @@ function OpportunityCard({ opportunity, isAuthenticated, onSave, onRemoveSaved }
                 Save
               </button>
             )}
+            <button
+              onClick={() => onTrack(opportunity.id)}
+              className="btn btn-secondary"
+            >
+              Track Application
+            </button>
           </>
         )}
 
-        {opportunity.applicationUrl && (
+        {getSafeHref(opportunity.applicationUrl) && (
           <a
-            href={opportunity.applicationUrl}
+            href={getSafeHref(opportunity.applicationUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-primary"
@@ -455,10 +488,10 @@ function OpportunityDetails({ opportunity }) {
       <h4>Source Information</h4>
       <ul>
         <li><strong>Verification Status:</strong> {opportunity.dataVerificationStatus}</li>
-        {opportunity.sourceUrl && (
+        {getSafeHref(opportunity.sourceUrl) && (
           <li>
             <strong>Source:</strong>{' '}
-            <a href={opportunity.sourceUrl} target="_blank" rel="noopener noreferrer">
+            <a href={getSafeHref(opportunity.sourceUrl)} target="_blank" rel="noopener noreferrer">
               {opportunity.sourceUrl}
             </a>
           </li>

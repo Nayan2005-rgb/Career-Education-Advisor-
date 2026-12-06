@@ -1,4 +1,13 @@
 {
+  "name": "career-education-advisor",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "backend": "npm --prefix backend run dev",
+    "frontend": "npm --prefix frontend start",
+    "build:frontend": "npm --prefix frontend run build",
+    "check:backend": "npm --prefix backend run check"
+  },
   "dependencies": {
     "axios": "^1.21.0"
   }

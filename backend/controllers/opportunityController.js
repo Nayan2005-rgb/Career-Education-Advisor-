@@ -1,8 +1,21 @@
+const jwt = require('jsonwebtoken');
 const Opportunity = require('../models/Opportunity');
 const SavedOpportunity = require('../models/SavedOpportunity');
 const ApplicationTracking = require('../models/ApplicationTracking');
 const Assessment = require('../models/Assessment');
 const User = require('../models/User');
+
+function getOptionalUserId(req) {
+  if (req.user?.id) return req.user.id;
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    const decoded = jwt.verify(authHeader.split(' ')[1], process.env.JWT_SECRET);
+    return decoded?.id || null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Search and filter opportunities
@@ -28,18 +41,30 @@ exports.searchOpportunities = async (req, res) => {
     if (location) filters.location = location;
     if (workMode) filters.workMode = workMode;
     if (experienceLevel) filters.experienceLevel = experienceLevel;
-    if (skills) filters.skills = Array.isArray(skills) ? skills : [skills];
+    if (skills) {
+      const skillList = Array.isArray(skills)
+        ? skills
+        : String(skills).split(',').map(s => s.trim()).filter(Boolean);
+      if (skillList.length > 0) filters.skills = skillList;
+    }
     if (educationLevel) filters.educationLevel = educationLevel;
 
     let opportunities = Opportunity.search(filters);
     opportunities = Opportunity.sort(opportunities, sortBy);
 
     // Pagination
-    const validPage = Math.max(1, parseInt(page) || 1);
-    const validLimit = Math.max(1, Math.min(100, parseInt(limit) || 20));
+    const parsedPage = parseInt(page, 10);
+    const parsedLimit = parseInt(limit, 10);
+    const validPage = Math.max(1, Number.isNaN(parsedPage) ? 1 : parsedPage);
+    const validLimit = Math.max(1, Math.min(100, Number.isNaN(parsedLimit) ? 20 : parsedLimit));
     const startIndex = (validPage - 1) * validLimit;
     const endIndex = startIndex + validLimit;
-    const paginatedOpportunities = opportunities.slice(startIndex, endIndex);
+
+    const userId = getOptionalUserId(req);
+    const paginatedOpportunities = opportunities.slice(startIndex, endIndex).map(opp => ({
+      ...opp,
+      isSaved: userId ? SavedOpportunity.isSaved(userId, opp.id) : false
+    }));
 
     res.json({
       opportunities: paginatedOpportunities,
@@ -69,10 +94,8 @@ exports.getOpportunityDetails = async (req, res) => {
     }
 
     // Check if user has saved this opportunity (if authenticated)
-    let isSaved = false;
-    if (req.user) {
-      isSaved = SavedOpportunity.isSaved(req.user.id, id);
-    }
+    const userId = getOptionalUserId(req);
+    const isSaved = userId ? SavedOpportunity.isSaved(userId, id) : false;
 
     res.json({
       ...opportunity,
@@ -122,6 +145,7 @@ exports.getPersonalizedRecommendations = async (req, res) => {
       const matchDetails = calculateMatchScore(userProfile, opportunity);
       return {
         ...opportunity,
+        isSaved: SavedOpportunity.isSaved(userId, opportunity.id),
         matchScore: matchDetails.score,
         matchExplanation: matchDetails.explanation,
         matchingSkills: matchDetails.matchingSkills,
@@ -203,12 +227,14 @@ function calculateMatchScore(userProfile, opportunity) {
     const userLevelIndex = educationLevels.indexOf(userProfile.educationLevel);
     const requiredLevelIndex = educationLevels.indexOf(opportunity.requiredEducation);
 
-    if (userLevelIndex >= requiredLevelIndex) {
-      score += 20;
-      explanation.push('Your education meets the requirement');
-    } else if (userLevelIndex === requiredLevelIndex - 1) {
-      score += 10;
-      explanation.push('Your education is close to the requirement');
+    if (userLevelIndex !== -1 && requiredLevelIndex !== -1) {
+      if (userLevelIndex >= requiredLevelIndex) {
+        score += 20;
+        explanation.push('Your education meets the requirement');
+      } else if (userLevelIndex === requiredLevelIndex - 1) {
+        score += 10;
+        explanation.push('Your education is close to the requirement');
+      }
     }
   }
 
@@ -317,14 +343,40 @@ exports.removeSavedOpportunity = async (req, res) => {
   }
 };
 
+const VALID_APPLICATION_STATUSES = [
+  'Saved',
+  'Applied',
+  'Interview',
+  'Interview Scheduled',
+  'Offer Received',
+  'Rejected',
+  'Withdrawn'
+];
+
+function isValidDateInput(value) {
+  if (value === undefined || value === null || value === '') return true;
+  if (typeof value !== 'string') return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
 /**
  * Create application tracking entry
  */
 exports.createApplicationTracking = async (req, res) => {
   try {
     const { opportunityId } = req.params;
-    const { status, notes, interviewDate } = req.body;
+    const { status, notes, interviewDate } = req.body || {};
     const userId = req.user.id;
+
+    if (status !== undefined && !VALID_APPLICATION_STATUSES.includes(status)) {
+      return res.status(400).json({ message: 'Invalid application status' });
+    }
+    if (notes !== undefined && typeof notes !== 'string') {
+      return res.status(400).json({ message: 'Notes must be a string' });
+    }
+    if (!isValidDateInput(interviewDate)) {
+      return res.status(400).json({ message: 'Invalid interview date' });
+    }
 
     // Check if opportunity exists
     const opportunity = Opportunity.findById(opportunityId);
@@ -343,7 +395,7 @@ exports.createApplicationTracking = async (req, res) => {
       opportunityId,
       status: status || 'Saved',
       applicationDate: status === 'Applied' ? new Date().toISOString() : null,
-      notes: notes || '',
+      notes: notes ? notes.trim().slice(0, 2000) : '',
       interviewDate: interviewDate || null
     });
 
@@ -397,8 +449,18 @@ exports.getUserApplications = async (req, res) => {
 exports.updateApplicationTracking = async (req, res) => {
   try {
     const { id } = req.params;
-    const { status, notes, interviewDate } = req.body;
+    const { status, notes, interviewDate } = req.body || {};
     const userId = req.user.id;
+
+    if (status !== undefined && !VALID_APPLICATION_STATUSES.includes(status)) {
+      return res.status(400).json({ message: 'Invalid application status' });
+    }
+    if (notes !== undefined && typeof notes !== 'string') {
+      return res.status(400).json({ message: 'Notes must be a string' });
+    }
+    if (!isValidDateInput(interviewDate)) {
+      return res.status(400).json({ message: 'Invalid interview date' });
+    }
 
     const application = ApplicationTracking.findById(id);
 
@@ -419,8 +481,8 @@ exports.updateApplicationTracking = async (req, res) => {
         updates.applicationDate = new Date().toISOString();
       }
     }
-    if (notes !== undefined) updates.notes = notes;
-    if (interviewDate !== undefined) updates.interviewDate = interviewDate;
+    if (notes !== undefined) updates.notes = notes.trim().slice(0, 2000);
+    if (interviewDate !== undefined) updates.interviewDate = interviewDate || null;
 
     const updated = await ApplicationTracking.updateById(id, updates);
 

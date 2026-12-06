@@ -1,7 +1,20 @@
 import React from 'react';
+import { getSafeHref } from '../../utils/url';
 
 export default function ModernTemplate({ resume, userProfile }) {
-  const { personalInfo, summary, education, technicalSkills, softSkills, projects, experience, certifications, achievements, courses, socialLinks } = resume;
+  const {
+    personalInfo = {},
+    summary,
+    education,
+    technicalSkills,
+    softSkills,
+    projects,
+    experience,
+    certifications,
+    achievements,
+    courses,
+    socialLinks = {}
+  } = resume || {};
 
   return (
     <div className="resume-template modern-template">
@@ -98,14 +111,17 @@ export default function ModernTemplate({ resume, userProfile }) {
           {projects && projects.length > 0 && (
             <div className="resume-section">
               <h2>Projects</h2>
-              {projects.map((project, index) => (
-                <div key={index} className="project-item">
-                  <h3>{project.name}</h3>
-                  {project.description && <p className="description">{project.description}</p>}
-                  {project.technologies && <p className="technologies">{project.technologies}</p>}
-                  {project.link && <p className="link"><a href={project.link} target="_blank" rel="noopener noreferrer">View Project</a></p>}
-                </div>
-              ))}
+              {projects.map((project, index) => {
+                const safeProjectLink = getSafeHref(project.link);
+                return (
+                  <div key={index} className="project-item">
+                    <h3>{project.name}</h3>
+                    {project.description && <p className="description">{project.description}</p>}
+                    {project.technologies && <p className="technologies">{project.technologies}</p>}
+                    {safeProjectLink && <p className="link"><a href={safeProjectLink} target="_blank" rel="noopener noreferrer">View Project</a></p>}
+                  </div>
+                );
+              })}
             </div>
           )}
 

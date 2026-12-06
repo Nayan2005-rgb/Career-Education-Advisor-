@@ -17,10 +17,19 @@ export default function ResumeForm({ resume, userProfile, recommendations, skill
     socialLinks: {}
   });
   const [activeSection, setActiveSection] = useState('personal');
+  const [validationError, setValidationError] = useState('');
+  const [technicalSkillsText, setTechnicalSkillsText] = useState(
+    (resume?.technicalSkills || []).join(', ')
+  );
+  const [softSkillsText, setSoftSkillsText] = useState(
+    (resume?.softSkills || []).join(', ')
+  );
 
   useEffect(() => {
     if (resume) {
       setFormData(resume);
+      setTechnicalSkillsText((resume.technicalSkills || []).join(', '));
+      setSoftSkillsText((resume.softSkills || []).join(', '));
     }
   }, [resume]);
 
@@ -72,9 +81,37 @@ export default function ResumeForm({ resume, userProfile, recommendations, skill
     }));
   };
 
+  const parseCommaList = (text) =>
+    text
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSave(formData);
+    setValidationError('');
+
+    if (!formData.name || !formData.name.trim()) {
+      setValidationError('Please enter a Resume Name in Personal Info.');
+      setActiveSection('personal');
+      return;
+    }
+    if (!formData.personalInfo?.name || !formData.personalInfo.name.trim()) {
+      setValidationError('Please enter your Full Name in Personal Info.');
+      setActiveSection('personal');
+      return;
+    }
+    if (!formData.personalInfo?.email || !formData.personalInfo.email.trim()) {
+      setValidationError('Please enter your Email in Personal Info.');
+      setActiveSection('personal');
+      return;
+    }
+
+    onSave({
+      ...formData,
+      technicalSkills: parseCommaList(technicalSkillsText),
+      softSkills: parseCommaList(softSkillsText)
+    });
   };
 
   const moveArrayItem = (section, fromIndex, toIndex) => {
@@ -103,6 +140,11 @@ export default function ResumeForm({ resume, userProfile, recommendations, skill
 
   return (
     <form onSubmit={handleSubmit} className="resume-form">
+      {validationError && (
+        <div className="error-state">
+          <p className="error">{validationError}</p>
+        </div>
+      )}
       <div className="form-layout">
         <div className="form-sidebar">
           <h3>Sections</h3>
@@ -313,8 +355,12 @@ export default function ResumeForm({ resume, userProfile, recommendations, skill
                   <label>Skills (comma-separated)</label>
                   <input
                     type="text"
-                    value={formData.technicalSkills.join(', ')}
-                    onChange={(e) => setFormData(prev => ({ ...prev, technicalSkills: e.target.value.split(',').map(s => s.trim()) }))}
+                    value={technicalSkillsText}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTechnicalSkillsText(val);
+                      setFormData(prev => ({ ...prev, technicalSkills: parseCommaList(val) }));
+                    }}
                     placeholder="JavaScript, React, Node.js, Python"
                   />
                 </div>
@@ -331,8 +377,12 @@ export default function ResumeForm({ resume, userProfile, recommendations, skill
                   <label>Skills (comma-separated)</label>
                   <input
                     type="text"
-                    value={formData.softSkills.join(', ')}
-                    onChange={(e) => setFormData(prev => ({ ...prev, softSkills: e.target.value.split(',').map(s => s.trim()) }))}
+                    value={softSkillsText}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSoftSkillsText(val);
+                      setFormData(prev => ({ ...prev, softSkills: parseCommaList(val) }));
+                    }}
                     placeholder="Communication, Teamwork, Leadership"
                   />
                 </div>

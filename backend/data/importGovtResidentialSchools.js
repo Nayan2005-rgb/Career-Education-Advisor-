@@ -1359,7 +1359,6 @@ const allSchools = [...jnvSchools, ...emrsSchools, ...sainikSchools];
 // Import function with duplicate detection
 async function importGovtResidentialSchools() {
   let imported = 0;
-  let updated = 0;
   let skipped = 0;
   let deduplicated = 0;
 
@@ -1401,7 +1400,6 @@ async function importGovtResidentialSchools() {
     console.log('\n=== Import Summary ===');
     console.log(`Total schools processed: ${allSchools.length}`);
     console.log(`Successfully imported: ${imported}`);
-    console.log(`Updated: ${updated}`);
     console.log(`Skipped (ID duplicates): ${skipped}`);
     console.log(`Deduplicated (name+state): ${deduplicated}`);
     console.log(`Final school count: ${GovtResidentialSchool.findAll().length}`);

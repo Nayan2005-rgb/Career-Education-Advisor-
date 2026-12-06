@@ -1,7 +1,20 @@
 import React from 'react';
+import { getSafeHref } from '../../utils/url';
 
 export default function ClassicTemplate({ resume, userProfile }) {
-  const { personalInfo, summary, education, technicalSkills, softSkills, projects, experience, certifications, achievements, courses, socialLinks } = resume;
+  const {
+    personalInfo = {},
+    summary,
+    education,
+    technicalSkills,
+    softSkills,
+    projects,
+    experience,
+    certifications,
+    achievements,
+    courses,
+    socialLinks = {}
+  } = resume || {};
 
   return (
     <div className="resume-template classic-template">
@@ -71,26 +84,32 @@ export default function ClassicTemplate({ resume, userProfile }) {
       {projects && projects.length > 0 && (
         <div className="resume-section">
           <h2>Projects</h2>
-          {projects.map((project, index) => (
-            <div key={index} className="project-item">
-              <h3>{project.name}</h3>
-              {project.description && <p className="description">{project.description}</p>}
-              {project.technologies && <p className="technologies">Technologies: {project.technologies}</p>}
-              {project.link && <p className="link"><a href={project.link} target="_blank" rel="noopener noreferrer">{project.link}</a></p>}
-            </div>
-          ))}
+          {projects.map((project, index) => {
+            const safeProjectLink = getSafeHref(project.link);
+            return (
+              <div key={index} className="project-item">
+                <h3>{project.name}</h3>
+                {project.description && <p className="description">{project.description}</p>}
+                {project.technologies && <p className="technologies">Technologies: {project.technologies}</p>}
+                {safeProjectLink && <p className="link"><a href={safeProjectLink} target="_blank" rel="noopener noreferrer">{safeProjectLink}</a></p>}
+              </div>
+            );
+          })}
         </div>
       )}
 
       {certifications && certifications.length > 0 && (
         <div className="resume-section">
           <h2>Certifications</h2>
-          {certifications.map((cert, index) => (
-            <div key={index} className="certification-item">
-              <p><strong>{cert.name}</strong> - {cert.issuer} ({cert.date})</p>
-              {cert.link && <p className="link"><a href={cert.link} target="_blank" rel="noopener noreferrer">{cert.link}</a></p>}
-            </div>
-          ))}
+          {certifications.map((cert, index) => {
+            const safeCertLink = getSafeHref(cert.link);
+            return (
+              <div key={index} className="certification-item">
+                <p><strong>{cert.name}</strong> - {cert.issuer} ({cert.date})</p>
+                {safeCertLink && <p className="link"><a href={safeCertLink} target="_blank" rel="noopener noreferrer">{safeCertLink}</a></p>}
+              </div>
+            );
+          })}
         </div>
       )}
 

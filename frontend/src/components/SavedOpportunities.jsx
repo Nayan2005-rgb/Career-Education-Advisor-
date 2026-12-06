@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { opportunityAPI } from '../services/api';
+import { getSafeHref } from '../utils/url';
 
 export default function SavedOpportunities() {
   const [savedOpportunities, setSavedOpportunities] = useState([]);
@@ -38,6 +39,15 @@ export default function SavedOpportunities() {
     }
   };
 
+  const handleTrackApplication = async (opportunityId) => {
+    try {
+      await opportunityAPI.createApplicationTracking(opportunityId, { status: 'Applied' });
+      alert('Added to Application Tracker!');
+    } catch (err) {
+      alert(err.response?.data?.message || 'Unable to track application');
+    }
+  };
+
   if (loading) {
     return <div className="loading">Loading saved opportunities...</div>;
   }
@@ -71,6 +81,7 @@ export default function SavedOpportunities() {
             key={opportunity.id}
             opportunity={opportunity}
             onRemove={handleRemove}
+            onTrack={handleTrackApplication}
           />
         ))}
       </div>
@@ -78,7 +89,7 @@ export default function SavedOpportunities() {
   );
 }
 
-function SavedCard({ opportunity, onRemove }) {
+function SavedCard({ opportunity, onRemove, onTrack }) {
   const [showDetails, setShowDetails] = useState(false);
 
   const isSample = opportunity.isSample || opportunity.dataVerificationStatus === 'sample';
@@ -124,15 +135,22 @@ function SavedCard({ opportunity, onRemove }) {
         </button>
 
         <button
+          onClick={() => onTrack(opportunity.id)}
+          className="btn btn-secondary"
+        >
+          Track Application
+        </button>
+
+        <button
           onClick={() => onRemove(opportunity.id)}
           className="btn btn-danger"
         >
           Remove
         </button>
 
-        {opportunity.applicationUrl && (
+        {getSafeHref(opportunity.applicationUrl) && (
           <a
-            href={opportunity.applicationUrl}
+            href={getSafeHref(opportunity.applicationUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-primary"
@@ -209,10 +227,10 @@ function OpportunityDetails({ opportunity }) {
       <h4>Source Information</h4>
       <ul>
         <li><strong>Verification Status:</strong> {opportunity.dataVerificationStatus}</li>
-        {opportunity.sourceUrl && (
+        {getSafeHref(opportunity.sourceUrl) && (
           <li>
             <strong>Source:</strong>{' '}
-            <a href={opportunity.sourceUrl} target="_blank" rel="noopener noreferrer">
+            <a href={getSafeHref(opportunity.sourceUrl)} target="_blank" rel="noopener noreferrer">
               {opportunity.sourceUrl}
             </a>
           </li>

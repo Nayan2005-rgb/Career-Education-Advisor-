@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { collegeAPI, aisheAPI } from '../services/api';
+import { getSafeHref } from '../utils/url';
 
 export default function CollegeFinder() {
   const [colleges, setColleges] = useState([]);
@@ -13,9 +14,11 @@ export default function CollegeFinder() {
 
   // AISHE statistics state
   const [aisheData, setAisheData] = useState(null);
+  const [aisheStates, setAisheStates] = useState([]);
   const [aisheLoading, setAisheLoading] = useState(false);
   const [aisheError, setAisheError] = useState('');
   const [aisheState, setAisheState] = useState('');
+  const isFirstRender = useRef(true);
   
   // Filter states
   const [filters, setFilters] = useState({
@@ -57,8 +60,12 @@ export default function CollegeFinder() {
     }
   }, [filters.state]);
 
-  // Update AISHE statistics when state filter changes
+  // Update AISHE statistics when state filter changes (skip initial mount)
   useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return;
+    }
     if (filters.state) {
       setAisheState(filters.state);
       loadAisheStatistics(filters.state);
@@ -116,6 +123,9 @@ export default function CollegeFinder() {
       const { data } = await aisheAPI.getCollegeStatistics(state);
       if (data.success) {
         setAisheData(data.data);
+        if (!state) {
+          setAisheStates([...new Set(data.data.map(item => item.state_name).filter(Boolean))]);
+        }
       } else {
         setAisheError('Unable to load AISHE statistics.');
       }
@@ -451,7 +461,10 @@ export default function CollegeFinder() {
                 >
                   <option value="">Any Budget</option>
                   {filterOptions.feeRanges.map(range => (
-                    <option key={range.min} value={range.max === Infinity ? '' : range.max}>
+                    <option
+                      key={range.min}
+                      value={range.max === null || range.max === Infinity ? `${range.min}+` : `${range.min}-${range.max}`}
+                    >
                       {range.label}
                     </option>
                   ))}
@@ -717,7 +730,7 @@ export default function CollegeFinder() {
               className="filter-select"
             >
               <option value="">All States / Union Territories</option>
-              {aisheData && [...new Set(aisheData.map(item => item.state_name).filter(Boolean))].map(state => (
+              {aisheStates.map(state => (
                 <option key={state} value={state}>{state}</option>
               ))}
             </select>
@@ -864,7 +877,9 @@ export default function CollegeFinder() {
                 <p>📍 {selectedCollege.city}, {selectedCollege.state}</p>
                 <p>📧 {selectedCollege.contact.email}</p>
                 <p>📞 {selectedCollege.contact.phone}</p>
-                <p>🌐 <a href={selectedCollege.website} target="_blank" rel="noopener noreferrer">{selectedCollege.website}</a></p>
+                {getSafeHref(selectedCollege.website) && (
+                  <p>🌐 <a href={getSafeHref(selectedCollege.website)} target="_blank" rel="noopener noreferrer">{selectedCollege.website}</a></p>
+                )}
               </div>
 
               <div className="detail-section">

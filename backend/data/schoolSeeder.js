@@ -83,7 +83,7 @@ const sampleSchools = [
     description: "One of India's most prestigious private schools with world-class facilities and excellent academic performance.",
     contact: {
       phone: "+91-11-23456791",
-      email: "info@dp rkpuram.com",
+      email: "info@dpsrkpuram.com",
       address: "R.K. Puram, New Delhi"
     },
     website: "https://dpsrkpuram.com"

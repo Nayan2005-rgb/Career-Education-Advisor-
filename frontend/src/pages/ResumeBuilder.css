@@ -748,6 +748,12 @@
 /* Print Styles */
 @media print {
   .resume-preview {
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+  }
+
+  .preview-header {
     display: none;
   }
 

@@ -59,10 +59,22 @@ const College = {
       // Hostel availability filter
       if (filters.hostelAvailable !== undefined && college.hostelAvailable !== filters.hostelAvailable) return false;
 
-      // Fee filter
+      // Fee filter (supports "min-max", "min+", or numeric max)
       if (filters.fees) {
-        const maxFee = parseFloat(filters.fees);
-        if (college.annualFee > maxFee) return false;
+        const feeStr = String(filters.fees).trim();
+        if (feeStr.endsWith('+')) {
+          const minFee = parseFloat(feeStr.slice(0, -1));
+          if (!Number.isNaN(minFee) && college.annualFee < minFee) return false;
+        } else if (feeStr.includes('-')) {
+          const [minStr, maxStr] = feeStr.split('-');
+          const minFee = parseFloat(minStr);
+          const maxFee = parseFloat(maxStr);
+          if (!Number.isNaN(minFee) && college.annualFee < minFee) return false;
+          if (!Number.isNaN(maxFee) && college.annualFee > maxFee) return false;
+        } else {
+          const maxFee = parseFloat(feeStr);
+          if (!Number.isNaN(maxFee) && college.annualFee > maxFee) return false;
+        }
       }
 
       return true;

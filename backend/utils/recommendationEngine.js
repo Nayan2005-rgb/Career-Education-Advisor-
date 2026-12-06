@@ -19,7 +19,7 @@ function normalize(value) {
 }
 
 function toSet(arr) {
-  return new Set((arr || []).map(normalize));
+  return new Set((Array.isArray(arr) ? arr : []).map(normalize).filter(Boolean));
 }
 
 /**

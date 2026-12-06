@@ -1,17 +1,40 @@
 const Assessment = require('../models/Assessment');
+const { isPlainObject, sanitizeStringArray, sanitizeSkillScores } = require('../utils/validators');
 
 exports.submitAssessment = async (req, res) => {
   try {
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ message: 'Invalid request body' });
+    }
+
     const { interests, strongSubjects, skills, personality, workStylePreference, skillScores } = req.body;
+
+    const interestsCheck = sanitizeStringArray(interests);
+    const subjectsCheck = sanitizeStringArray(strongSubjects);
+    const skillsCheck = sanitizeStringArray(skills);
+    const scoresCheck = sanitizeSkillScores(skillScores);
+
+    if (!interestsCheck.valid || !subjectsCheck.valid || !skillsCheck.valid) {
+      return res.status(400).json({ message: 'Interests, strongSubjects, and skills must be arrays of strings' });
+    }
+    if (!scoresCheck.valid) {
+      return res.status(400).json({ message: 'skillScores must map skill names to numbers between 0 and 100' });
+    }
+    if (personality !== undefined && typeof personality !== 'string') {
+      return res.status(400).json({ message: 'personality must be a string' });
+    }
+    if (workStylePreference !== undefined && typeof workStylePreference !== 'string') {
+      return res.status(400).json({ message: 'workStylePreference must be a string' });
+    }
 
     const assessment = await Assessment.create({
       user: req.user.id,
-      interests,
-      strongSubjects,
-      skills,
-      personality,
-      workStylePreference,
-      skillScores: skillScores || {} // Optional: detailed skill proficiency scores
+      interests: interestsCheck.value || [],
+      strongSubjects: subjectsCheck.value || [],
+      skills: skillsCheck.value || [],
+      personality: personality ? personality.trim() : '',
+      workStylePreference: workStylePreference ? workStylePreference.trim() : '',
+      skillScores: scoresCheck.value
     });
 
     res.status(201).json(assessment);

@@ -316,9 +316,16 @@ exports.compareCourses = async (req, res) => {
       });
     }
 
+    const uniqueIds = [...new Set(courseIds)];
+    if (uniqueIds.length < 2) {
+      return res.status(400).json({ 
+        message: 'Please provide at least 2 distinct course IDs for comparison' 
+      });
+    }
+
     // Get course details for each ID
     const courses = [];
-    for (const courseId of courseIds) {
+    for (const courseId of uniqueIds) {
       const course = Course.findById(courseId);
       if (course) {
         courses.push(course);

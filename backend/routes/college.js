@@ -23,6 +23,8 @@ router.get('/details/:id', getCollegeDetails);
 router.get('/states', getStates);
 router.get('/states/:state/cities', getCitiesByState);
 router.get('/filters', getFilterOptions);
+// Compare colleges (public read-only operation)
+router.post('/compare', compareColleges);
 
 // Protected routes - require authentication
 router.use(auth);
@@ -35,8 +37,5 @@ router.get('/saved', getSavedColleges);
 
 // Remove a saved college
 router.delete('/saved/:collegeId', removeSavedCollege);
-
-// Compare colleges
-router.post('/compare', compareColleges);
 
 module.exports = router;

@@ -1,24 +1,34 @@
 const Roadmap = require('../models/Roadmap');
-const { generateRoadmap, calculateCompletionPercentage } = require('../utils/roadmapGenerator');
+const { generateRoadmap } = require('../utils/roadmapGenerator');
 const careers = require('../data/careers.json');
+const { isPlainObject, sanitizeStringArray } = require('../utils/validators');
 
 /**
  * Create or get a roadmap for a user and career
  */
 exports.createOrGetRoadmap = async (req, res) => {
   try {
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ message: 'Invalid request body' });
+    }
+
     const { careerTitle, userProfile } = req.body;
     const userId = req.user.id;
 
-    if (!careerTitle) {
+    if (typeof careerTitle !== 'string' || !careerTitle.trim()) {
       return res.status(400).json({ message: 'Career title is required' });
     }
+    const cleanTitle = careerTitle.trim();
 
-    // Check if roadmap already exists for this user and career
-    const existingRoadmap = Roadmap.findOne({ 
-      userId, 
-      careerTitle: careerTitle 
-    });
+    if (userProfile !== undefined && !isPlainObject(userProfile)) {
+      return res.status(400).json({ message: 'userProfile must be an object' });
+    }
+
+    // Check if roadmap already exists for this user and career (case-insensitive)
+    const userRoadmaps = Roadmap.find({ userId });
+    const existingRoadmap = userRoadmaps.find(
+      r => r.careerTitle && r.careerTitle.toLowerCase() === cleanTitle.toLowerCase()
+    );
 
     if (existingRoadmap) {
       return res.json(existingRoadmap);
@@ -26,16 +36,28 @@ exports.createOrGetRoadmap = async (req, res) => {
 
     // Find career data
     const career = careers.find(c => 
-      c.title.toLowerCase() === careerTitle.toLowerCase()
+      c.title.toLowerCase() === cleanTitle.toLowerCase()
     );
 
     if (!career) {
       return res.status(404).json({ message: 'Career not found' });
     }
 
-    // Generate new roadmap
+    // Whitelist userProfile fields before passing to generator
+    const safeProfile = userProfile || {};
+    const interestsCheck = sanitizeStringArray(safeProfile.interests);
+    const skillsCheck = sanitizeStringArray(safeProfile.skills);
+    const subjectsCheck = sanitizeStringArray(safeProfile.strongSubjects);
+
+    if (!interestsCheck.valid || !skillsCheck.valid || !subjectsCheck.valid) {
+      return res.status(400).json({ message: 'userProfile arrays must contain strings' });
+    }
+
     const userProfileWithId = {
-      ...userProfile,
+      currentEducation: typeof safeProfile.currentEducation === 'string' ? safeProfile.currentEducation.trim() : 'Not specified',
+      interests: interestsCheck.value || [],
+      skills: skillsCheck.value || [],
+      strongSubjects: subjectsCheck.value || [],
       userId
     };
 
@@ -54,13 +76,17 @@ exports.createOrGetRoadmap = async (req, res) => {
  */
 exports.getRoadmap = async (req, res) => {
   try {
-    const { careerTitle } = req.params;
+    let decodedTitle;
+    try {
+      decodedTitle = decodeURIComponent(req.params.careerTitle);
+    } catch {
+      return res.status(400).json({ message: 'Invalid career title' });
+    }
     const userId = req.user.id;
 
-    const roadmap = Roadmap.findOne({ 
-      userId, 
-      careerTitle: decodeURIComponent(careerTitle) 
-    });
+    const roadmap = Roadmap.find({ userId }).find(
+      r => r.careerTitle && r.careerTitle.toLowerCase() === decodedTitle.toLowerCase()
+    );
 
     if (!roadmap) {
       return res.status(404).json({ message: 'Roadmap not found' });
@@ -120,24 +146,8 @@ exports.updateStepStatus = async (req, res) => {
       return res.status(404).json({ message: 'Step not found' });
     }
 
-    // Update step status
+    // Update step status (without wiping progress on other steps)
     roadmap.steps[stepIndex].status = status;
-    
-    // If marking as completed, update previous steps to completed
-    if (status === 'completed') {
-      for (let i = 0; i < stepIndex; i++) {
-        if (roadmap.steps[i].status !== 'completed') {
-          roadmap.steps[i].status = 'completed';
-        }
-      }
-    }
-    
-    // If marking as in_progress, update next steps to pending
-    if (status === 'in_progress') {
-      for (let i = stepIndex + 1; i < roadmap.steps.length; i++) {
-        roadmap.steps[i].status = 'pending';
-      }
-    }
 
     // Update the roadmap
     const updatedRoadmap = Roadmap.updateById(roadmapId, {

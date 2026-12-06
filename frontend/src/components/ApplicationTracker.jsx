@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { opportunityAPI } from '../services/api';
+import { getSafeHref } from '../utils/url';
 
 export default function ApplicationTracker() {
   const [applications, setApplications] = useState([]);
@@ -54,11 +55,10 @@ export default function ApplicationTracker() {
     setShowEditModal(true);
   };
 
-  const handleUpdate = async (e) => {
-    e.preventDefault();
+  const handleUpdate = async (updatedApplication) => {
     try {
-      const { status, notes, interviewDate } = editingApplication;
-      await opportunityAPI.updateApplicationTracking(editingApplication.id, {
+      const { id, status, notes, interviewDate } = updatedApplication;
+      await opportunityAPI.updateApplicationTracking(id, {
         status,
         notes,
         interviewDate
@@ -239,9 +239,9 @@ function ApplicationCard({ application, onStatusChange, onEdit, onDelete, status
           Delete
         </button>
 
-        {opportunity?.applicationUrl && (
+        {getSafeHref(opportunity?.applicationUrl) && (
           <a
-            href={opportunity.applicationUrl}
+            href={getSafeHref(opportunity.applicationUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-primary"
@@ -257,7 +257,9 @@ function ApplicationCard({ application, onStatusChange, onEdit, onDelete, status
 function EditModal({ application, statusOptions, onUpdate, onClose }) {
   const [status, setStatus] = useState(application.status);
   const [notes, setNotes] = useState(application.notes || '');
-  const [interviewDate, setInterviewDate] = useState(application.interviewDate || '');
+  const [interviewDate, setInterviewDate] = useState(
+    application.interviewDate ? String(application.interviewDate).slice(0, 10) : ''
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();

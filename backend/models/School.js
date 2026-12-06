@@ -49,10 +49,22 @@ const School = {
       // School type filter
       if (filters.schoolType && school.schoolType !== filters.schoolType) return false;
 
-      // Budget filter
+      // Budget filter (supports "min-max", "min+", or numeric max)
       if (filters.budget) {
-        const budget = parseFloat(filters.budget);
-        if (school.annualFee > budget) return false;
+        const budgetStr = String(filters.budget).trim();
+        if (budgetStr.endsWith('+')) {
+          const minFee = parseFloat(budgetStr.slice(0, -1));
+          if (!Number.isNaN(minFee) && school.annualFee < minFee) return false;
+        } else if (budgetStr.includes('-')) {
+          const [minStr, maxStr] = budgetStr.split('-');
+          const minFee = parseFloat(minStr);
+          const maxFee = parseFloat(maxStr);
+          if (!Number.isNaN(minFee) && school.annualFee < minFee) return false;
+          if (!Number.isNaN(maxFee) && school.annualFee > maxFee) return false;
+        } else {
+          const budget = parseFloat(budgetStr);
+          if (!Number.isNaN(budget) && school.annualFee > budget) return false;
+        }
       }
 
       // Hostel availability filter

@@ -83,11 +83,12 @@ export default function GovtResidentialSchoolFinder() {
     }
   };
 
-  const handleSearch = async (page = 1) => {
+  const handleSearch = async (page = 1, activeFilters = filters) => {
     setLoading(true);
     setError('');
     try {
-      const { data } = await govtResidentialSchoolAPI.searchSchools({ ...filters, page, limit: 20 });
+      const targetFilters = activeFilters || filters;
+      const { data } = await govtResidentialSchoolAPI.searchSchools({ ...targetFilters, page, limit: 20 });
       setSchools(data.schools || []);
       setTotalCount(data.count || 0);
       setTotalPages(data.totalPages || 1);
@@ -131,9 +132,20 @@ export default function GovtResidentialSchoolFinder() {
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
-    setFilters(prev => ({ ...prev, [name]: value }));
+    const nextFilters = {
+      ...filters,
+      [name]: value,
+      ...(name === 'state' ? { district: '' } : {})
+    };
+    setFilters(nextFilters);
     // Reset pagination when filters change
     setCurrentPage(1);
+    return nextFilters;
+  };
+
+  const handleSelectFilterChange = (e) => {
+    const nextFilters = handleFilterChange(e);
+    handleSearch(1, nextFilters);
   };
 
   const handleClearFilters = () => {
@@ -150,6 +162,7 @@ export default function GovtResidentialSchoolFinder() {
     });
     setActiveCategory('');
     setCurrentPage(1);
+    loadFilterOptions();
     loadAllSchools(1);
   };
 
@@ -248,10 +261,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="category"
                   value={filters.category}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                 >
                   <option value="">All Categories</option>
@@ -266,10 +276,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="state"
                   value={filters.state}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                 >
                   <option value="">All States</option>
@@ -284,10 +291,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="district"
                   value={filters.district}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                   disabled={!filters.state}
                 >
@@ -305,10 +309,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="gender"
                   value={filters.gender}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                 >
                   <option value="">All</option>
@@ -323,10 +324,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="entranceExam"
                   value={filters.entranceExam}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                 >
                   <option value="">All Exams</option>
@@ -341,10 +339,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="hostelAvailable"
                   value={filters.hostelAvailable}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                 >
                   <option value="">Any</option>
@@ -360,10 +355,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="classesOffered"
                   value={filters.classesOffered}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                 >
                   <option value="">All Classes</option>
@@ -378,10 +370,7 @@ export default function GovtResidentialSchoolFinder() {
                 <select
                   name="governingOrganization"
                   value={filters.governingOrganization}
-                  onChange={(e) => {
-                    handleFilterChange(e);
-                    handleSearch(1);
-                  }}
+                  onChange={handleSelectFilterChange}
                   className="filter-select"
                 >
                   <option value="">All Organizations</option>
@@ -393,7 +382,7 @@ export default function GovtResidentialSchoolFinder() {
             </div>
 
             <div className="filter-actions">
-              <button onClick={handleSearch} className="btn-primary">Apply Filters</button>
+              <button onClick={() => handleSearch(1)} className="btn-primary">Apply Filters</button>
               <button onClick={handleClearFilters} className="btn-secondary">Clear All</button>
             </div>
           </div>
@@ -409,8 +398,8 @@ export default function GovtResidentialSchoolFinder() {
 
       {/* School Details Modal */}
       {selectedSchool && (
-        <div className="school-details-modal">
-          <div className="modal-content">
+        <div className="modal-overlay" onClick={() => setSelectedSchool(null)}>
+          <div className="modal-content school-details-modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{selectedSchool.name}</h2>
               <button 

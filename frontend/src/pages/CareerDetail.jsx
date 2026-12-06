@@ -3,7 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { recommendationAPI, authAPI, assessmentAPI } from '../services/api';
 import Roadmap from '../components/Roadmap';
 import SkillGapAnalysis from '../components/SkillGapAnalysis';
-import LearningRecommendations from '../components/LearningRecommendations';
 
 export default function CareerDetail() {
   const { careerTitle } = useParams();
@@ -11,6 +10,7 @@ export default function CareerDetail() {
   const [career, setCareer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [userProfile, setUserProfile] = useState({
     currentEducation: 'Not specified',
     interests: [],
@@ -55,6 +55,8 @@ export default function CareerDetail() {
       } catch (err) {
         console.error('Error loading user profile:', err);
         // Keep default profile if loading fails
+      } finally {
+        setProfileLoaded(true);
       }
     };
 
@@ -215,27 +217,17 @@ export default function CareerDetail() {
         </ol>
       </div>
 
-      <Roadmap 
-        careerTitle={careerTitle} 
-        userProfile={userProfile || {
-          currentEducation: 'Not specified',
-          interests: [],
-          skills: [],
-          strongSubjects: []
-        }}
-      />
+      {profileLoaded && (
+        <Roadmap 
+          careerTitle={careerTitle} 
+          userProfile={userProfile}
+        />
+      )}
 
       <SkillGapAnalysis 
         careerTitle={careerTitle} 
-        userProfile={userProfile || {
-          currentEducation: 'Not specified',
-          interests: [],
-          skills: [],
-          strongSubjects: []
-        }}
+        userProfile={userProfile}
       />
-
-      <LearningRecommendations careerTitle={careerTitle} />
     </div>
   );
 }

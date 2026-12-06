@@ -2,6 +2,13 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 
 export default function Home() {
+  const scrollToHowItWorks = () => {
+    const section = document.getElementById('how-it-works');
+    if (section) {
+      section.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
     <div className="landing-page">
       {/* Hero Section */}
@@ -14,7 +21,9 @@ export default function Home() {
           </p>
           <div className="hero-actions">
             <Link to="/register" className="btn btn-primary">Get Started</Link>
-            <button className="btn btn-secondary">Watch How It Works</button>
+            <button type="button" className="btn btn-secondary" onClick={scrollToHowItWorks}>
+              See How It Works
+            </button>
           </div>
         </div>
         <div className="hero-illustration">
@@ -94,7 +103,7 @@ export default function Home() {
       </section>
 
       {/* How It Works Section */}
-      <section className="how-it-works-section">
+      <section id="how-it-works" className="how-it-works-section">
         <h2 className="section-title">How It Works</h2>
         <div className="steps-container">
           <div className="step">

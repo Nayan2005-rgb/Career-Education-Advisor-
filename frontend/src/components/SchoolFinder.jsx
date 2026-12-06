@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { schoolAPI } from '../services/api';
+import { getSafeHref } from '../utils/url';
 
 export default function SchoolFinder() {
   const [schools, setSchools] = useState([]);
@@ -367,7 +368,10 @@ export default function SchoolFinder() {
                 >
                   <option value="">Any Budget</option>
                   {filterOptions.feeRanges.map(range => (
-                    <option key={range.min} value={range.max === Infinity ? '' : range.max}>
+                    <option
+                      key={range.min}
+                      value={range.max === null || range.max === Infinity ? `${range.min}+` : `${range.min}-${range.max}`}
+                    >
                       {range.label}
                     </option>
                   ))}
@@ -706,12 +710,14 @@ export default function SchoolFinder() {
                     <span className="contact-label">📍 Address:</span>
                     <span className="contact-value">{selectedSchool.contact.address}</span>
                   </div>
-                  <div className="contact-item">
-                    <span className="contact-label">🌐 Website:</span>
-                    <a href={selectedSchool.website} target="_blank" rel="noopener noreferrer" className="contact-value link">
-                      {selectedSchool.website}
-                    </a>
-                  </div>
+                  {getSafeHref(selectedSchool.website) && (
+                    <div className="contact-item">
+                      <span className="contact-label">🌐 Website:</span>
+                      <a href={getSafeHref(selectedSchool.website)} target="_blank" rel="noopener noreferrer" className="contact-value link">
+                        {selectedSchool.website}
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
 

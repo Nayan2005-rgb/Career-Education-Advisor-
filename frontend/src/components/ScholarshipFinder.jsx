@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { scholarshipAPI, authAPI } from '../services/api';
+import { getSafeHref } from '../utils/url';
 
 export default function ScholarshipFinder() {
   const [scholarships, setScholarships] = useState([]);
@@ -367,8 +369,8 @@ export default function ScholarshipFinder() {
               )}
               {selectedScholarship.officialInfo && (
                 <>
-                  {selectedScholarship.officialInfo.website && (
-                    <p><strong>Website:</strong> <a href={selectedScholarship.officialInfo.website} target="_blank" rel="noopener noreferrer">{selectedScholarship.officialInfo.website}</a></p>
+                  {getSafeHref(selectedScholarship.officialInfo.website) && (
+                    <p><strong>Website:</strong> <a href={getSafeHref(selectedScholarship.officialInfo.website)} target="_blank" rel="noopener noreferrer">{selectedScholarship.officialInfo.website}</a></p>
                   )}
                   {selectedScholarship.officialInfo.contact && (
                     <p><strong>Contact:</strong> {selectedScholarship.officialInfo.contact}</p>
@@ -404,8 +406,8 @@ export default function ScholarshipFinder() {
               {selectedScholarship.academicYear && (
                 <p><strong>Academic Year:</strong> {selectedScholarship.academicYear}</p>
               )}
-              {selectedScholarship.applicationUrl && (
-                <p><strong>Application URL:</strong> <a href={selectedScholarship.applicationUrl} target="_blank" rel="noopener noreferrer">{selectedScholarship.applicationUrl}</a></p>
+              {getSafeHref(selectedScholarship.applicationUrl) && (
+                <p><strong>Application URL:</strong> <a href={getSafeHref(selectedScholarship.applicationUrl)} target="_blank" rel="noopener noreferrer">{selectedScholarship.applicationUrl}</a></p>
               )}
             </div>
 
@@ -502,7 +504,7 @@ export default function ScholarshipFinder() {
             {!user && (
               <div className="detail-section">
                 <p className="login-prompt">
-                  <a href="/login">Login</a> to check your eligibility for this scholarship.
+                  <Link to="/login">Login</Link> to check your eligibility for this scholarship.
                 </p>
               </div>
             )}

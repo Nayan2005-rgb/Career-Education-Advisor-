@@ -29,6 +29,8 @@ router.get('/careers', getCareers);
 router.get('/entrance-exams', getEntranceExams);
 router.get('/colleges', getColleges);
 router.get('/filters', getFilterOptions);
+// Compare courses (public read-only operation)
+router.post('/compare', compareCourses);
 
 // Protected routes - require authentication
 router.use(auth);
@@ -41,8 +43,5 @@ router.get('/saved', getSavedCourses);
 
 // Remove a saved course
 router.delete('/saved/:courseId', removeSavedCourse);
-
-// Compare courses
-router.post('/compare', compareCourses);
 
 module.exports = router;

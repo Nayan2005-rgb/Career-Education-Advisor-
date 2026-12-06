@@ -36,7 +36,20 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// General API rate limiter
+// Limits: 300 requests per 15 minutes per IP
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 300,
+  message: {
+    message: 'Too many requests from this IP, please try again later.'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 module.exports = {
+  apiLimiter,
   authLimiter,
   loginLimiter,
   registerLimiter

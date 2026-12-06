@@ -9,7 +9,7 @@ const careers = require('../data/careers.json');
  * Normalize skill names for comparison
  */
 function normalizeSkill(skill) {
-  return skill.toLowerCase().trim();
+  return (skill || '').toString().toLowerCase().trim();
 }
 
 /**
@@ -47,10 +47,17 @@ function generateSkillComparisons(studentSkills, studentSubjects, requiredSkills
     
     let currentLevel = 0;
     let requiredLevel = 80; // Default required level
+    let hasExplicitScore = false;
     
-    // Use detailed skill scores if available
-    if (skillScores[normalizedSkill]) {
-      currentLevel = skillScores[normalizedSkill];
+    // Use detailed skill scores if available (check own property and numeric value so 0 is respected)
+    if (
+      skillScores &&
+      Object.prototype.hasOwnProperty.call(skillScores, normalizedSkill) &&
+      typeof skillScores[normalizedSkill] === 'number' &&
+      Number.isFinite(skillScores[normalizedSkill])
+    ) {
+      currentLevel = Math.max(0, Math.min(100, skillScores[normalizedSkill]));
+      hasExplicitScore = true;
     } 
     // Base current level on whether student has the skill or related subject
     else if (studentSkill) {
@@ -66,7 +73,7 @@ function generateSkillComparisons(studentSkills, studentSubjects, requiredSkills
       studentSkills?.some(s => normalizeSkill(s).includes(keyword))
     );
     
-    if (hasKeywordMatch && currentLevel === 0) {
+    if (hasKeywordMatch && !hasExplicitScore && currentLevel === 0) {
       currentLevel = 30; // Partial match based on keywords
     }
     
@@ -443,7 +450,9 @@ function analyzeSkillGap(studentProfile, careerTitle) {
   const career = careers.find(c => c.title.toLowerCase() === careerTitle.toLowerCase());
   
   if (!career) {
-    throw new Error('Career not found');
+    const err = new Error('Career not found');
+    err.statusCode = 404;
+    throw err;
   }
 
   const studentSkills = studentProfile.skills || [];

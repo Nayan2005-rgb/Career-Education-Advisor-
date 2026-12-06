@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { opportunityAPI } from '../services/api';
+import { getSafeHref } from '../utils/url';
 
 export default function OpportunityRecommendations() {
   const [recommendations, setRecommendations] = useState([]);
@@ -33,6 +34,25 @@ export default function OpportunityRecommendations() {
       loadRecommendations();
     } catch (err) {
       alert(err.response?.data?.message || 'Unable to save opportunity');
+    }
+  };
+
+  const handleRemoveSaved = async (opportunityId) => {
+    try {
+      await opportunityAPI.removeSavedOpportunity(opportunityId);
+      alert('Opportunity removed from saved');
+      loadRecommendations();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Unable to remove saved opportunity');
+    }
+  };
+
+  const handleTrackApplication = async (opportunityId) => {
+    try {
+      await opportunityAPI.createApplicationTracking(opportunityId, { status: 'Applied' });
+      alert('Added to Application Tracker!');
+    } catch (err) {
+      alert(err.response?.data?.message || 'Unable to track application');
     }
   };
 
@@ -103,6 +123,8 @@ export default function OpportunityRecommendations() {
             key={opportunity.id}
             opportunity={opportunity}
             onSave={handleSaveOpportunity}
+            onRemoveSaved={handleRemoveSaved}
+            onTrack={handleTrackApplication}
           />
         ))}
       </div>
@@ -114,7 +136,7 @@ export default function OpportunityRecommendations() {
   );
 }
 
-function RecommendationCard({ opportunity, onSave }) {
+function RecommendationCard({ opportunity, onSave, onRemoveSaved, onTrack }) {
   const [showDetails, setShowDetails] = useState(false);
 
   const isSample = opportunity.isSample || opportunity.dataVerificationStatus === 'sample';
@@ -195,16 +217,32 @@ function RecommendationCard({ opportunity, onSave }) {
           {showDetails ? 'Hide Details' : 'View Details'}
         </button>
 
+        {opportunity.isSaved ? (
+          <button
+            onClick={() => onRemoveSaved(opportunity.id)}
+            className="btn btn-secondary"
+          >
+            Remove Saved
+          </button>
+        ) : (
+          <button
+            onClick={() => onSave(opportunity.id)}
+            className="btn btn-primary"
+          >
+            Save
+          </button>
+        )}
+
         <button
-          onClick={() => onSave(opportunity.id)}
-          className="btn btn-primary"
+          onClick={() => onTrack(opportunity.id)}
+          className="btn btn-secondary"
         >
-          Save
+          Track Application
         </button>
 
-        {opportunity.applicationUrl && (
+        {getSafeHref(opportunity.applicationUrl) && (
           <a
-            href={opportunity.applicationUrl}
+            href={getSafeHref(opportunity.applicationUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-primary"
@@ -281,10 +319,10 @@ function OpportunityDetails({ opportunity }) {
       <h4>Source Information</h4>
       <ul>
         <li><strong>Verification Status:</strong> {opportunity.dataVerificationStatus}</li>
-        {opportunity.sourceUrl && (
+        {getSafeHref(opportunity.sourceUrl) && (
           <li>
             <strong>Source:</strong>{' '}
-            <a href={opportunity.sourceUrl} target="_blank" rel="noopener noreferrer">
+            <a href={getSafeHref(opportunity.sourceUrl)} target="_blank" rel="noopener noreferrer">
               {opportunity.sourceUrl}
             </a>
           </li>

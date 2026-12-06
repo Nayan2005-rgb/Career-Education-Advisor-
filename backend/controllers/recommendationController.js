@@ -1,16 +1,35 @@
 const { getRecommendations } = require('../utils/recommendationEngine');
 const careers = require('../data/careers.json');
+const { isPlainObject, sanitizeStringArray } = require('../utils/validators');
 
 exports.getRecommendationsForUser = async (req, res) => {
   try {
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ message: 'Invalid request body' });
+    }
+
     const { interests, strongSubjects, skills, personality, workStylePreference } = req.body;
 
+    const interestsCheck = sanitizeStringArray(interests);
+    const subjectsCheck = sanitizeStringArray(strongSubjects);
+    const skillsCheck = sanitizeStringArray(skills);
+
+    if (!interestsCheck.valid || !subjectsCheck.valid || !skillsCheck.valid) {
+      return res.status(400).json({ message: 'Interests, strongSubjects, and skills must be arrays of strings' });
+    }
+    if (personality !== undefined && typeof personality !== 'string') {
+      return res.status(400).json({ message: 'personality must be a string' });
+    }
+    if (workStylePreference !== undefined && typeof workStylePreference !== 'string') {
+      return res.status(400).json({ message: 'workStylePreference must be a string' });
+    }
+
     const recommendations = getRecommendations({
-      interests,
-      strongSubjects,
-      skills,
-      personality,
-      workStylePreference,
+      interests: interestsCheck.value || [],
+      strongSubjects: subjectsCheck.value || [],
+      skills: skillsCheck.value || [],
+      personality: personality ? personality.trim() : '',
+      workStylePreference: workStylePreference ? workStylePreference.trim() : '',
     });
 
     res.json({ recommendations });
@@ -21,11 +40,16 @@ exports.getRecommendationsForUser = async (req, res) => {
 
 exports.getCareerDetails = async (req, res) => {
   try {
-    const { careerTitle } = req.params;
+    let decodedTitle;
+    try {
+      decodedTitle = decodeURIComponent(req.params.careerTitle);
+    } catch {
+      return res.status(400).json({ message: 'Invalid career title' });
+    }
     
     // Find career by title (case-insensitive)
     const career = careers.find(c => 
-      c.title.toLowerCase() === decodeURIComponent(careerTitle).toLowerCase()
+      c.title.toLowerCase() === decodedTitle.toLowerCase()
     );
 
     if (!career) {

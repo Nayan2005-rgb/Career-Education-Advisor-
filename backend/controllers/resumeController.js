@@ -1,5 +1,76 @@
 const Resume = require('../models/Resume');
 const User = require('../models/User');
+const { isPlainObject, isSafeHttpUrl } = require('../utils/validators');
+
+const VALID_TEMPLATES = ['classic', 'modern', 'technical'];
+
+function validateResumePayload(body, { isCreate = false } = {}) {
+  if (!isPlainObject(body)) return 'Invalid request body';
+
+  const {
+    name,
+    template,
+    personalInfo,
+    summary,
+    education,
+    technicalSkills,
+    softSkills,
+    projects,
+    experience,
+    certifications,
+    achievements,
+    courses,
+    socialLinks
+  } = body;
+
+  if (isCreate && (typeof name !== 'string' || !name.trim())) {
+    return 'Resume name is required';
+  }
+  if (name !== undefined && (typeof name !== 'string' || !name.trim() || name.trim().length > 120)) {
+    return 'Resume name must be a non-empty string up to 120 characters';
+  }
+  if (isCreate && !template) {
+    return 'Template selection is required';
+  }
+  if (template !== undefined && !VALID_TEMPLATES.includes(template)) {
+    return 'Invalid template selection';
+  }
+  if (summary !== undefined && typeof summary !== 'string') {
+    return 'Summary must be a string';
+  }
+  if (personalInfo !== undefined && !isPlainObject(personalInfo)) {
+    return 'personalInfo must be an object';
+  }
+  if (socialLinks !== undefined) {
+    if (!isPlainObject(socialLinks)) return 'socialLinks must be an object';
+    for (const key of ['github', 'linkedin', 'portfolio']) {
+      if (socialLinks[key] !== undefined && !isSafeHttpUrl(socialLinks[key])) {
+        return `Invalid URL for socialLinks.${key}`;
+      }
+    }
+  }
+  const arrayFields = { education, technicalSkills, softSkills, projects, experience, certifications, achievements, courses };
+  for (const [fieldName, val] of Object.entries(arrayFields)) {
+    if (val !== undefined && !Array.isArray(val)) {
+      return `${fieldName} must be an array`;
+    }
+  }
+  if (Array.isArray(projects)) {
+    for (const proj of projects) {
+      if (proj && proj.link !== undefined && !isSafeHttpUrl(proj.link)) {
+        return 'Invalid URL in project link';
+      }
+    }
+  }
+  if (Array.isArray(certifications)) {
+    for (const cert of certifications) {
+      if (cert && cert.link !== undefined && !isSafeHttpUrl(cert.link)) {
+        return 'Invalid URL in certification link';
+      }
+    }
+  }
+  return null;
+}
 
 /**
  * Create a new resume
@@ -7,6 +78,10 @@ const User = require('../models/User');
 exports.createResume = async (req, res) => {
   try {
     const userId = req.user.id;
+    const validationError = validateResumePayload(req.body, { isCreate: true });
+    if (validationError) {
+      return res.status(400).json({ message: validationError });
+    }
 
     const {
       name,
@@ -24,17 +99,9 @@ exports.createResume = async (req, res) => {
       socialLinks
     } = req.body;
 
-    if (!name) {
-      return res.status(400).json({ message: 'Resume name is required' });
-    }
-
-    if (!template) {
-      return res.status(400).json({ message: 'Template selection is required' });
-    }
-
     const resume = await Resume.create({
       userId,
-      name,
+      name: name.trim(),
       template,
       personalInfo: personalInfo || {},
       summary: summary || '',
@@ -122,6 +189,11 @@ exports.updateResume = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    const validationError = validateResumePayload(req.body, { isCreate: false });
+    if (validationError) {
+      return res.status(400).json({ message: validationError });
+    }
+
     const {
       name,
       template,
@@ -139,7 +211,7 @@ exports.updateResume = async (req, res) => {
     } = req.body;
 
     const updates = {};
-    if (name !== undefined) updates.name = name;
+    if (name !== undefined) updates.name = name.trim();
     if (template !== undefined) updates.template = template;
     if (personalInfo !== undefined) updates.personalInfo = personalInfo;
     if (summary !== undefined) updates.summary = summary;

@@ -76,16 +76,15 @@ const getProgrammes = async (req, res) => {
     const { discipline } = req.query;
 
     let query = `
-      SELECT p.*, d.discipline_name, d.discipline_level
+      SELECT p.*
       FROM programmes p
-      LEFT JOIN disciplines d ON p.source_id = d.source_id
     `;
 
     const params = [];
 
     if (discipline) {
-      query += ` WHERE d.discipline_name = ?`;
-      params.push(discipline);
+      query += ` WHERE p.programme_name LIKE ?`;
+      params.push(`%${discipline}%`);
     }
 
     query += ` ORDER BY p.programme_name`;
@@ -109,16 +108,26 @@ const getProgrammes = async (req, res) => {
 // Get programme statistics
 const getProgrammeStatistics = async (req, res) => {
   try {
-    const { page = 1, limit = 50 } = req.query;
+    const { page = 1, limit = 50, discipline } = req.query;
 
-    // Parse pagination parameters
-    const pageNum = parseInt(page, 10) || 1;
-    const limitNum = parseInt(limit, 10) || 50;
+    // Parse and clamp pagination parameters
+    const parsedPage = parseInt(page, 10);
+    const parsedLimit = parseInt(limit, 10);
+    const pageNum = Math.max(1, Number.isNaN(parsedPage) ? 1 : parsedPage);
+    const limitNum = Math.max(1, Math.min(100, Number.isNaN(parsedLimit) ? 50 : parsedLimit));
     const offset = (pageNum - 1) * limitNum;
+
+    let whereClause = `WHERE p.academic_year = '2023-24'`;
+    const filterParams = [];
+    if (discipline) {
+      whereClause += ` AND p.programme_name LIKE ?`;
+      filterParams.push(`%${discipline}%`);
+    }
 
     // Get total count of programmes
     const [countResult] = await pool.query(
-      `SELECT COUNT(*) as total FROM programmes WHERE academic_year = '2023-24'`
+      `SELECT COUNT(*) as total FROM programmes p ${whereClause}`,
+      filterParams
     );
     const totalRecords = countResult[0].total;
     const totalPages = Math.ceil(totalRecords / limitNum);
@@ -132,10 +141,10 @@ const getProgrammeStatistics = async (req, res) => {
               pe.obc_male, pe.obc_female, pe.obc_total
        FROM programmes p
        LEFT JOIN programme_enrolment pe ON p.id = pe.programme_id
-       WHERE p.academic_year = '2023-24'
+       ${whereClause}
        ORDER BY p.programme_name
        LIMIT ? OFFSET ?`,
-      [limitNum, offset]
+      [...filterParams, limitNum, offset]
     );
 
     // Get disciplines separately for dropdown

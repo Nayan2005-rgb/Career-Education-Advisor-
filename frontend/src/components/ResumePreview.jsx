@@ -7,7 +7,7 @@ import TechnicalTemplate from './resumeTemplates/TechnicalTemplate';
 export default function ResumePreview({ resume, userProfile }) {
   const componentRef = useRef();
   const handlePrint = useReactToPrint({
-    content: () => componentRef.current,
+    contentRef: componentRef,
     documentTitle: `${resume.name || 'Resume'}.pdf`,
   });
 

@@ -64,12 +64,14 @@ const Opportunity = {
         if (!hasMatchingSkill) return false;
       }
 
-      // Education filter
+      // Education filter: show opportunities requiring at most the selected education level
       if (filters.educationLevel && item.requiredEducation) {
         const educationLevels = ['High School', 'Diploma', 'Bachelor\'s', 'Master\'s', 'PhD'];
         const itemLevelIndex = educationLevels.indexOf(item.requiredEducation);
         const filterLevelIndex = educationLevels.indexOf(filters.educationLevel);
-        if (itemLevelIndex < filterLevelIndex) return false;
+        if (filterLevelIndex !== -1 && itemLevelIndex !== -1 && itemLevelIndex > filterLevelIndex) {
+          return false;
+        }
       }
 
       return true;

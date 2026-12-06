@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -29,7 +29,30 @@ function AppContent() {
   const location = useLocation();
 
   useEffect(() => {
-    setIsAuthenticated(!!localStorage.getItem('token'));
+    if (location.hash) {
+      const targetId = location.hash.slice(1);
+      const element = document.getElementById(targetId);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    } else {
+      window.scrollTo(0, 0);
+    }
+  }, [location.pathname, location.hash]);
+
+  useEffect(() => {
+    const syncAuth = () => {
+      setIsAuthenticated(!!localStorage.getItem('token'));
+    };
+
+    syncAuth();
+    window.addEventListener('auth:unauthorized', syncAuth);
+    window.addEventListener('storage', syncAuth);
+
+    return () => {
+      window.removeEventListener('auth:unauthorized', syncAuth);
+      window.removeEventListener('storage', syncAuth);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -52,7 +75,7 @@ function AppContent() {
 
       <main
         className={
-          location.pathname === '/'
+          ['/', '/login', '/register', '/aishe/college-statistics'].includes(location.pathname)
             ? 'container landing-container'
             : 'container'
         }
@@ -195,6 +218,17 @@ function AppContent() {
               <PrivateRoute>
                 <ApplicationTrackerPage />
               </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="*"
+            element={
+              <div className="not-found-page">
+                <h1>404 — Page Not Found</h1>
+                <p>The page you are looking for does not exist or has been moved.</p>
+                <Link to="/" className="btn-primary">Back to Home</Link>
+              </div>
             }
           />
         </Routes>

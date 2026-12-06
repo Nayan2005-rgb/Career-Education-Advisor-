@@ -278,9 +278,16 @@ exports.compareColleges = async (req, res) => {
       });
     }
 
+    const uniqueIds = [...new Set(collegeIds)];
+    if (uniqueIds.length < 2) {
+      return res.status(400).json({ 
+        message: 'Please provide at least 2 distinct college IDs for comparison' 
+      });
+    }
+
     // Get college details for each ID
     const colleges = [];
-    for (const collegeId of collegeIds) {
+    for (const collegeId of uniqueIds) {
       const college = College.findById(collegeId);
       if (college) {
         colleges.push(college);
@@ -340,7 +347,7 @@ exports.getFilterOptions = async (req, res) => {
       { min: 50000, max: 150000, label: '₹50,000 - ₹1,50,000' },
       { min: 150000, max: 300000, label: '₹1,50,000 - ₹3,00,000' },
       { min: 300000, max: 500000, label: '₹3,00,000 - ₹5,00,000' },
-      { min: 500000, max: Infinity, label: 'Above ₹5,00,000' }
+      { min: 500000, max: null, label: 'Above ₹5,00,000' }
     ];
 
     res.json({

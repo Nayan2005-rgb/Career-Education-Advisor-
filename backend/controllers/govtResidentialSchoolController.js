@@ -151,7 +151,7 @@ exports.getFilterOptions = async (req, res) => {
     const schools = GovtResidentialSchool.findAll();
 
     const states = GovtResidentialSchool.getStates();
-    const districts = [...new Set(schools.map(s => s.district))].sort();
+    const districts = [...new Set(schools.map(s => s.district).filter(Boolean))].sort();
 
     const categories = [
       'Jawahar Navodaya Vidyalaya',
@@ -161,8 +161,8 @@ exports.getFilterOptions = async (req, res) => {
       'Government Residential/Ashram School'
     ];
 
-    const genders = [...new Set(schools.map(s => s.gender))].sort();
-    const entranceExams = [...new Set(schools.map(s => s.entranceExam))].sort();
+    const genders = [...new Set(schools.map(s => s.gender).filter(Boolean))].sort();
+    const entranceExams = [...new Set(schools.map(s => s.entranceExam).filter(Boolean))].sort();
     const classesOffered = GovtResidentialSchool.getClassesOffered();
     const governingOrganizations = GovtResidentialSchool.getGoverningOrganizations();
 

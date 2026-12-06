@@ -8,15 +8,17 @@ const Scholarship = {
 
   findOne: (query) => scholarshipDb.findOne(query),
 
-  findById: (id) => {
+  findById: (id, options = {}) => {
     const scholarship = scholarshipDb.findById(id);
-    if (scholarship) {
-      return {
-        ...scholarship,
-        deadlineStatus: scholarship.deadlineStatus || Scholarship.getDeadlineStatus(scholarship.deadline)
-      };
+    if (!scholarship) return scholarship;
+    const includeInactive = options.includeInactive || false;
+    if (!includeInactive && (scholarship.isActive === false || scholarship.status === 'discontinued')) {
+      return null;
     }
-    return scholarship;
+    return {
+      ...scholarship,
+      deadlineStatus: scholarship.deadlineStatus || Scholarship.getDeadlineStatus(scholarship.deadline)
+    };
   },
 
   findAll: (options = {}) => {
@@ -112,22 +114,19 @@ const Scholarship = {
 
   // Get scholarships by course
   getByCourse: (course) => {
-    const scholarships = scholarshipDb.findAll();
-    return scholarships.filter(scholarship => 
+    return Scholarship.findAll().filter(scholarship =>
       scholarship.courses.includes(course)
     );
   },
 
   // Get scholarships by state
   getByState: (state) => {
-    const scholarships = scholarshipDb.findAll();
-    return scholarships.filter(scholarship => scholarship.state === state);
+    return Scholarship.findAll().filter(scholarship => scholarship.state === state);
   },
 
   // Get scholarships by category
   getByCategory: (category) => {
-    const scholarships = scholarshipDb.findAll();
-    return scholarships.filter(scholarship => scholarship.category === category);
+    return Scholarship.findAll().filter(scholarship => scholarship.category === category);
   },
 
   // Parse income range to get numeric limit in lakhs
@@ -136,15 +135,25 @@ const Scholarship = {
       return Infinity;
     }
 
-    const match = incomeRange.match(/Below\s*₹?([\d.]+)\s*Lakhs/i);
-    if (match) {
-      return parseFloat(match[1]);
+    const belowMatch = incomeRange.match(/Below\s*₹?([\d.]+)\s*Lakhs?/i);
+    if (belowMatch) {
+      return parseFloat(belowMatch[1]);
+    }
+    const rangeMatch = incomeRange.match(/₹?[\d.]+\s*-\s*₹?([\d.]+)\s*Lakhs?/i);
+    if (rangeMatch) {
+      return parseFloat(rangeMatch[1]);
     }
     return Infinity;
   },
 
   // Check eligibility for a scholarship based on user profile
   checkEligibility: (scholarship, userProfile) => {
+    const parseNumericField = (val) => {
+      if (val === undefined || val === null || val === '') return null;
+      const num = Number(val);
+      return Number.isFinite(num) ? num : null;
+    };
+
     const requirements = {
       satisfied: [],
       notSatisfied: [],
@@ -162,14 +171,12 @@ const Scholarship = {
 
     // Check education level - only if explicitly stated in scholarship
     if (scholarship.educationLevel && userProfile.educationLevel) {
-      if (scholarship.educationLevel === userProfile.educationLevel ||
-          scholarship.educationLevel === 'All India' ||
-          userProfile.educationLevel === 'All India') {
+      if (scholarship.educationLevel === userProfile.educationLevel) {
         requirements.satisfied.push(`Education level: ${scholarship.educationLevel}`);
       } else {
         requirements.notSatisfied.push(`Education level: Requires ${scholarship.educationLevel}, you have ${userProfile.educationLevel}`);
       }
-    } else if (scholarship.educationLevel && scholarship.educationLevel !== 'All India') {
+    } else if (scholarship.educationLevel) {
       requirements.missing.push('Education level in your profile');
     }
 
@@ -187,20 +194,9 @@ const Scholarship = {
     }
 
     // Check category - only if explicitly stated
-    // For specific categories like "Wards of Ex-Servicemen", "Minority", "Persons with Disabilities",
-    // we cannot infer eligibility from "General" category in profile
+    // For specific or reserved categories, a "General" user does NOT satisfy the requirement
     if (scholarship.category && userProfile.category) {
-      const specificCategories = ['Wards of Ex-Servicemen', 'Minority', 'Persons with Disabilities'];
-      if (specificCategories.includes(scholarship.category)) {
-        // These require specific verification - cannot be inferred from General
-        if (scholarship.category === userProfile.category) {
-          requirements.satisfied.push(`Category: ${scholarship.category}`);
-        } else {
-          requirements.notSatisfied.push(`Category: Requires ${scholarship.category}, you have ${userProfile.category}`);
-        }
-      } else if (scholarship.category === 'General' || userProfile.category === 'General') {
-        requirements.satisfied.push(`Category: ${scholarship.category}`);
-      } else if (scholarship.category === userProfile.category) {
+      if (scholarship.category === 'General' || scholarship.category === userProfile.category) {
         requirements.satisfied.push(`Category: ${scholarship.category}`);
       } else {
         requirements.notSatisfied.push(`Category: Requires ${scholarship.category}, you have ${userProfile.category}`);
@@ -210,9 +206,9 @@ const Scholarship = {
     }
 
     // Check family income - only if explicitly stated
-    if (scholarship.incomeRange && userProfile.familyIncome !== undefined) {
+    const userIncome = parseNumericField(userProfile.familyIncome);
+    if (scholarship.incomeRange && userIncome !== null) {
       const scholarshipLimit = Scholarship.parseIncomeRange(scholarship.incomeRange);
-      const userIncome = parseFloat(userProfile.familyIncome) || 0;
 
       if (scholarshipLimit === Infinity || userIncome <= scholarshipLimit) {
         requirements.satisfied.push(`Family income: ${scholarship.incomeRange}`);
@@ -226,9 +222,9 @@ const Scholarship = {
     // Check minimum academic percentage (from eligibility text) - only if explicitly stated
     if (scholarship.eligibility) {
       const percentageMatch = scholarship.eligibility.match(/minimum\s*(\d+)%/i);
-      if (percentageMatch && userProfile.academicPercentage !== undefined) {
-        const requiredPercentage = parseInt(percentageMatch[1]);
-        const userPercentage = parseFloat(userProfile.academicPercentage) || 0;
+      const userPercentage = parseNumericField(userProfile.academicPercentage);
+      if (percentageMatch && userPercentage !== null) {
+        const requiredPercentage = parseInt(percentageMatch[1], 10);
 
         if (userPercentage >= requiredPercentage) {
           requirements.satisfied.push(`Academic percentage: ${requiredPercentage}% minimum`);
@@ -242,8 +238,8 @@ const Scholarship = {
 
     // Check disability percentage if scholarship is for PWD - only if explicitly stated
     if (scholarship.category === 'Persons with Disabilities') {
-      if (userProfile.disabilityPercentage !== undefined) {
-        const disabilityPercent = parseFloat(userProfile.disabilityPercentage) || 0;
+      const disabilityPercent = parseNumericField(userProfile.disabilityPercentage);
+      if (disabilityPercent !== null) {
         if (disabilityPercent >= 40) {
           requirements.satisfied.push(`Disability percentage: ${disabilityPercent}%`);
         } else {

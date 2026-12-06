@@ -23,18 +23,27 @@ class JsonDB {
   read() {
     try {
       const data = fs.readFileSync(this.filePath, 'utf8');
+      if (!data.trim()) {
+        return [];
+      }
       return JSON.parse(data);
     } catch (error) {
+      if (error.code === 'ENOENT') {
+        return [];
+      }
       console.error(`Error reading ${this.filePath}:`, error);
-      return [];
+      throw error;
     }
   }
 
   write(data) {
     try {
-      fs.writeFileSync(this.filePath, JSON.stringify(data, null, 2));
+      const tempPath = `${this.filePath}.tmp`;
+      fs.writeFileSync(tempPath, JSON.stringify(data, null, 2));
+      fs.renameSync(tempPath, this.filePath);
     } catch (error) {
       console.error(`Error writing ${this.filePath}:`, error);
+      throw error;
     }
   }
 

@@ -1,7 +1,20 @@
 import React from 'react';
+import { getSafeHref } from '../../utils/url';
 
 export default function TechnicalTemplate({ resume, userProfile }) {
-  const { personalInfo, summary, education, technicalSkills, softSkills, projects, experience, certifications, achievements, courses, socialLinks } = resume;
+  const {
+    personalInfo = {},
+    summary,
+    education,
+    technicalSkills,
+    softSkills,
+    projects,
+    experience,
+    certifications,
+    achievements,
+    courses,
+    socialLinks = {}
+  } = resume || {};
 
   return (
     <div className="resume-template technical-template">
@@ -15,9 +28,9 @@ export default function TechnicalTemplate({ resume, userProfile }) {
           </div>
         </div>
         <div className="header-right">
-          {socialLinks.github && <a href={socialLinks.github} target="_blank" rel="noopener noreferrer" className="social-link">GitHub</a>}
-          {socialLinks.linkedin && <a href={socialLinks.linkedin} target="_blank" rel="noopener noreferrer" className="social-link">LinkedIn</a>}
-          {socialLinks.portfolio && <a href={socialLinks.portfolio} target="_blank" rel="noopener noreferrer" className="social-link">Portfolio</a>}
+          {getSafeHref(socialLinks.github) && <a href={getSafeHref(socialLinks.github)} target="_blank" rel="noopener noreferrer" className="social-link">GitHub</a>}
+          {getSafeHref(socialLinks.linkedin) && <a href={getSafeHref(socialLinks.linkedin)} target="_blank" rel="noopener noreferrer" className="social-link">LinkedIn</a>}
+          {getSafeHref(socialLinks.portfolio) && <a href={getSafeHref(socialLinks.portfolio)} target="_blank" rel="noopener noreferrer" className="social-link">Portfolio</a>}
         </div>
       </div>
 
@@ -58,16 +71,19 @@ export default function TechnicalTemplate({ resume, userProfile }) {
       {projects && projects.length > 0 && (
         <div className="resume-section">
           <h2>Projects</h2>
-          {projects.map((project, index) => (
-            <div key={index} className="project-item">
-              <div className="project-header">
-                <h3>{project.name}</h3>
-                {project.link && <a href={project.link} target="_blank" rel="noopener noreferrer" className="project-link">View</a>}
+          {projects.map((project, index) => {
+            const safeProjectLink = getSafeHref(project.link);
+            return (
+              <div key={index} className="project-item">
+                <div className="project-header">
+                  <h3>{project.name}</h3>
+                  {safeProjectLink && <a href={safeProjectLink} target="_blank" rel="noopener noreferrer" className="project-link">View</a>}
+                </div>
+                {project.description && <p className="description">{project.description}</p>}
+                {project.technologies && <p className="technologies"><strong>Tech Stack:</strong> {project.technologies}</p>}
               </div>
-              {project.description && <p className="description">{project.description}</p>}
-              {project.technologies && <p className="technologies"><strong>Tech Stack:</strong> {project.technologies}</p>}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

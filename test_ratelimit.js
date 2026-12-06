@@ -11,31 +11,35 @@ async function testRateLimiting() {
 
     // Test 1: Login rate limiting (5 attempts per 15 minutes)
     console.log('1. Testing login rate limiting (5 allowed attempts)...');
-    let successCount = 0;
+    let loginAttemptsBeforeLimit = 0;
+    let loginRateLimited = false;
     for (let i = 1; i <= 7; i++) {
       try {
         await axios.post(`${API_URL}/auth/login`, {
           email: testEmail,
           password: 'wrongpassword'
         });
-        successCount++;
+        loginAttemptsBeforeLimit++;
       } catch (error) {
         if (error.response && error.response.status === 429) {
           console.log(`  Attempt ${i}: Rate limited (429 Too Many Requests)`);
+          loginRateLimited = true;
           break;
         }
+        loginAttemptsBeforeLimit++;
       }
     }
 
-    if (successCount > 5) {
-      console.log('✗ SECURITY ISSUE: More than 5 login attempts allowed');
+    if (!loginRateLimited || loginAttemptsBeforeLimit > 5) {
+      console.log(`✗ SECURITY ISSUE: Login rate limiting failed (limited=${loginRateLimited}, attempts=${loginAttemptsBeforeLimit})`);
       process.exit(1);
     }
     console.log('✓ Login rate limiting working correctly\n');
 
     // Test 2: Registration rate limiting (3 attempts per hour)
     console.log('2. Testing registration rate limiting (3 allowed attempts)...');
-    let regAttempts = 0;
+    let regAttemptsBeforeLimit = 0;
+    let registerRateLimited = false;
     for (let i = 1; i <= 5; i++) {
       try {
         await axios.post(`${API_URL}/auth/register`, {
@@ -44,17 +48,19 @@ async function testRateLimiting() {
           password: 'SecurePass123',
           grade: '12th'
         });
-        regAttempts++;
+        regAttemptsBeforeLimit++;
       } catch (error) {
         if (error.response && error.response.status === 429) {
           console.log(`  Attempt ${i}: Rate limited (429 Too Many Requests)`);
+          registerRateLimited = true;
           break;
         }
+        regAttemptsBeforeLimit++;
       }
     }
 
-    if (regAttempts > 3) {
-      console.log('✗ SECURITY ISSUE: More than 3 registration attempts allowed');
+    if (!registerRateLimited || regAttemptsBeforeLimit > 3) {
+      console.log(`✗ SECURITY ISSUE: Registration rate limiting failed (limited=${registerRateLimited}, attempts=${regAttemptsBeforeLimit})`);
       process.exit(1);
     }
     console.log('✓ Registration rate limiting working correctly\n');

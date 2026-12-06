@@ -3,12 +3,29 @@ const SkillGap = require('../models/SkillGap');
 const Assessment = require('../models/Assessment');
 const LearningPath = require('../models/LearningPath');
 
+function safeDecode(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+function findUserCareerRecord(model, userId, careerTitle) {
+  const records = model.find({ user: userId });
+  const target = careerTitle.toLowerCase();
+  return records.find(r => r.careerTitle && r.careerTitle.toLowerCase() === target) || null;
+}
+
 /**
  * Generate skill gap analysis for a specific career
  */
 exports.generateSkillGap = async (req, res) => {
   try {
-    const { careerTitle } = req.params;
+    const decodedTitle = safeDecode(req.params.careerTitle);
+    if (!decodedTitle) {
+      return res.status(400).json({ message: 'Invalid career title' });
+    }
     const userId = req.user.id;
 
     // Get student's latest assessment
@@ -34,18 +51,17 @@ exports.generateSkillGap = async (req, res) => {
     };
 
     // Perform skill gap analysis
-    const analysis = analyzeSkillGap(studentProfile, careerTitle);
+    const analysis = analyzeSkillGap(studentProfile, decodedTitle);
+    const canonicalTitle = analysis.careerTitle || decodedTitle;
 
-    // Check if skill gap analysis already exists for this user and career
-    const existingAnalysis = await SkillGap.findOne({
-      user: userId,
-      careerTitle: careerTitle
-    });
+    // Check if skill gap analysis already exists for this user and career (case-insensitive)
+    const existingAnalysis = findUserCareerRecord(SkillGap, userId, canonicalTitle);
 
     let savedAnalysis;
     if (existingAnalysis) {
       // Update existing analysis
       savedAnalysis = await SkillGap.updateById(existingAnalysis.id, {
+        careerTitle: canonicalTitle,
         analysis,
         updatedAt: new Date().toISOString()
       });
@@ -53,7 +69,7 @@ exports.generateSkillGap = async (req, res) => {
       // Create new analysis
       savedAnalysis = await SkillGap.create({
         user: userId,
-        careerTitle,
+        careerTitle: canonicalTitle,
         analysis
       });
     }
@@ -64,8 +80,11 @@ exports.generateSkillGap = async (req, res) => {
     });
   } catch (err) {
     console.error('Error generating skill gap analysis:', err);
+    if (err.statusCode === 404) {
+      return res.status(404).json({ message: err.message });
+    }
     res.status(500).json({ 
-      message: err.message || 'Unable to generate skill gap analysis. Please try again.' 
+      message: 'Unable to generate skill gap analysis. Please try again.' 
     });
   }
 };
@@ -75,13 +94,13 @@ exports.generateSkillGap = async (req, res) => {
  */
 exports.getSkillGap = async (req, res) => {
   try {
-    const { careerTitle } = req.params;
+    const decodedTitle = safeDecode(req.params.careerTitle);
+    if (!decodedTitle) {
+      return res.status(400).json({ message: 'Invalid career title' });
+    }
     const userId = req.user.id;
 
-    const skillGap = await SkillGap.findOne({
-      user: userId,
-      careerTitle: careerTitle
-    });
+    const skillGap = findUserCareerRecord(SkillGap, userId, decodedTitle);
 
     if (!skillGap) {
       return res.status(404).json({ 
@@ -151,7 +170,10 @@ exports.deleteSkillGap = async (req, res) => {
  */
 exports.generateLearningPath = async (req, res) => {
   try {
-    const { careerTitle } = req.params;
+    const decodedTitle = safeDecode(req.params.careerTitle);
+    if (!decodedTitle) {
+      return res.status(400).json({ message: 'Invalid career title' });
+    }
     const userId = req.user.id;
 
     // Get student's latest assessment
@@ -177,14 +199,12 @@ exports.generateLearningPath = async (req, res) => {
     };
 
     // Perform skill gap analysis to get detailed learning path
-    const analysis = analyzeSkillGap(studentProfile, careerTitle);
+    const analysis = analyzeSkillGap(studentProfile, decodedTitle);
+    const canonicalTitle = analysis.careerTitle || decodedTitle;
     const detailedLearningPath = analysis.detailedLearningPath;
 
-    // Check if learning path already exists for this user and career
-    const existingPath = await LearningPath.findOne({
-      user: userId,
-      careerTitle: careerTitle
-    });
+    // Check if learning path already exists for this user and career (case-insensitive)
+    const existingPath = findUserCareerRecord(LearningPath, userId, canonicalTitle);
 
     let savedPath;
     if (existingPath) {
@@ -202,14 +222,14 @@ exports.generateLearningPath = async (req, res) => {
 
       savedPath = await LearningPath.updateById(existingPath.id, {
         learningItems: updatedLearningItems,
-        careerTitle: careerTitle,
+        careerTitle: canonicalTitle,
         updatedAt: new Date().toISOString()
       });
     } else {
       // Create new learning path
       savedPath = await LearningPath.create({
         user: userId,
-        careerTitle,
+        careerTitle: canonicalTitle,
         learningItems: detailedLearningPath
       });
     }
@@ -217,12 +237,15 @@ exports.generateLearningPath = async (req, res) => {
     res.json({
       learningPath: savedPath.learningItems,
       savedPathId: savedPath.id,
-      careerTitle: careerTitle
+      careerTitle: canonicalTitle
     });
   } catch (err) {
     console.error('Error generating learning path:', err);
+    if (err.statusCode === 404) {
+      return res.status(404).json({ message: err.message });
+    }
     res.status(500).json({ 
-      message: err.message || 'Unable to generate learning path. Please try again.' 
+      message: 'Unable to generate learning path. Please try again.' 
     });
   }
 };
@@ -232,13 +255,13 @@ exports.generateLearningPath = async (req, res) => {
  */
 exports.getLearningPath = async (req, res) => {
   try {
-    const { careerTitle } = req.params;
+    const decodedTitle = safeDecode(req.params.careerTitle);
+    if (!decodedTitle) {
+      return res.status(400).json({ message: 'Invalid career title' });
+    }
     const userId = req.user.id;
 
-    const learningPath = await LearningPath.findOne({
-      user: userId,
-      careerTitle: careerTitle
-    });
+    const learningPath = findUserCareerRecord(LearningPath, userId, decodedTitle);
 
     if (!learningPath) {
       return res.status(404).json({ 
@@ -264,14 +287,24 @@ exports.getLearningPath = async (req, res) => {
  */
 exports.updateLearningItem = async (req, res) => {
   try {
-    const { careerTitle, itemIndex } = req.params;
+    const decodedTitle = safeDecode(req.params.careerTitle);
+    if (!decodedTitle) {
+      return res.status(400).json({ message: 'Invalid career title' });
+    }
+    const { itemIndex } = req.params;
     const { completed } = req.body;
     const userId = req.user.id;
 
-    const learningPath = await LearningPath.findOne({
-      user: userId,
-      careerTitle: careerTitle
-    });
+    if (typeof completed !== 'boolean') {
+      return res.status(400).json({ message: 'completed must be a boolean' });
+    }
+
+    const parsedIndex = Number(itemIndex);
+    if (!Number.isInteger(parsedIndex) || String(itemIndex).trim() === '' || parsedIndex < 0) {
+      return res.status(400).json({ message: 'Invalid learning item index.' });
+    }
+
+    const learningPath = findUserCareerRecord(LearningPath, userId, decodedTitle);
 
     if (!learningPath) {
       return res.status(404).json({ 
@@ -279,15 +312,15 @@ exports.updateLearningItem = async (req, res) => {
       });
     }
 
-    if (itemIndex < 0 || itemIndex >= learningPath.learningItems.length) {
+    if (parsedIndex >= learningPath.learningItems.length) {
       return res.status(400).json({ 
         message: 'Invalid learning item index.' 
       });
     }
 
     // Update the specific learning item
-    learningPath.learningItems[itemIndex].completed = completed;
-    learningPath.learningItems[itemIndex].completedAt = completed ? new Date().toISOString() : null;
+    learningPath.learningItems[parsedIndex].completed = completed;
+    learningPath.learningItems[parsedIndex].completedAt = completed ? new Date().toISOString() : null;
 
     // Save the updated learning path
     const updatedPath = await LearningPath.updateById(learningPath.id, {
